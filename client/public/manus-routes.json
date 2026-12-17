@@ -1,0 +1,1 @@
+{"routes":[{"path":"/","title":"Explorar productos"},{"path":"/producto/:id","title":"Detalle del producto"},{"path":"/guardados","title":"Productos guardados"},{"path":"/mensajes","title":"Mensajes"},{"path":"/vender","title":"Panel de vendedor"}]}
