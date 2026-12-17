@@ -162,15 +162,31 @@ function ProductEditor({ product, onClose, onSave }: { product: Product; onClose
 
 function PromotionAdmin({ products, promos, onNew }: { products: Product[]; promos: Promotion[]; onNew: () => void }) { return <div className="admin-panel big-panel"><div className="panel-title"><div><h2>Promociones programadas</h2><p>Controla qué precio ve el cliente y cuándo.</p></div><button className="line-button" onClick={onNew}><Plus size={15} /> Crear</button></div>{promos.map(p => { const product = products.find(x => x.id === p.productId); const state = promoState(p); return <div className="promo-admin-row" key={p.id}><span className={`promo-state ${state}`}>{state === "active" ? "Activa" : state === "scheduled" ? "Programada" : state === "ended" ? "Finalizada" : "Pausada"}</span><div><b>{product?.name}</b><small>{money(product?.price || 0)} → {money(p.promoPrice)}</small></div><span><CalendarClock size={14} /> {formatDate(p.startsAt)} — {formatDate(p.endsAt)}</span><strong>{state === "active" ? countdown(p.endsAt) : state === "scheduled" ? `Inicia ${formatDate(p.startsAt)}` : "Sin vigencia"}</strong><button className="icon-action" onClick={() => toast.info("Editor de promoción listo")}><Pencil size={15} /></button></div>})}</div> }
 function MessagesAdmin() {
-  const [open, setOpen] = useState<number | null>(null);
+  type AdminMessage = { id: number; from: "buyer" | "owner"; body: string; time: string };
+  type Conversation = { id: number; title: string; product: string; avatar: string; messages: AdminMessage[] };
+  const [selectedId, setSelectedId] = useState(1);
   const [draft, setDraft] = useState("");
-  const [sent, setSent] = useState<Record<number, string>>({});
-  const conversations = [
-    { id: 1, title: "Cliente interesado en Cámara Fujifilm", preview: "¿Sigue disponible? ¿Haces entregas?", product: "Cámara Fujifilm X-T30 II" },
-    { id: 2, title: "Cliente interesado en Silla Eames", preview: "Perfecto, nos vemos mañana.", product: "Silla Eames de madera" },
-  ];
-  const reply = (id: number) => { if (!draft.trim()) return; setSent(current => ({ ...current, [id]: draft.trim() })); setDraft(""); toast.success("Respuesta enviada al comprador"); };
-  return <div className="admin-panel big-panel"><div className="panel-title"><div><h2>Bandeja de clientes</h2><p>Abre una conversación para leerla y responderla sin salir del panel.</p></div></div>{conversations.map(c => <div className={`admin-conversation ${open === c.id ? "conversation-open" : ""}`} key={c.id}><span className="store-avatar"><UserRound size={15} /></span><div><b>{c.title}</b><small>{sent[c.id] || `“${c.preview}” · conversación pendiente`}</small></div><button className="ink-button" onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? "Cerrar" : "Responder"}</button>{open === c.id && <div className="admin-reply-box"><small>Respuesta sobre: {c.product}</small><div><input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === "Enter" && reply(c.id)} placeholder="Escribe una respuesta al cliente..." /><button className="ink-button" onClick={() => reply(c.id)}><Send size={14} /> Enviar</button></div></div>}</div>)}</div>;
+  const [threads, setThreads] = useState<Conversation[]>([
+    { id: 1, title: "Cliente interesado en Cámara Fujifilm", product: "Cámara Fujifilm X-T30 II", avatar: "C", messages: [
+      { id: 1, from: "buyer", body: "Hola, ¿sigue disponible la cámara?", time: "10:42 a. m." },
+      { id: 2, from: "buyer", body: "¿Haces entregas o dónde puedo recogerla?", time: "10:44 a. m." },
+    ] },
+    { id: 2, title: "Cliente interesado en Silla Eames", product: "Silla Eames de madera", avatar: "S", messages: [
+      { id: 1, from: "buyer", body: "Perfecto, nos vemos mañana.", time: "Ayer, 4:18 p. m." },
+    ] },
+  ]);
+  const selected = threads.find(thread => thread.id === selectedId) || threads[0];
+  const reply = () => {
+    const body = draft.trim();
+    if (!body || !selected) return;
+    setThreads(current => current.map(thread => thread.id === selected.id ? { ...thread, messages: [...thread.messages, { id: Date.now(), from: "owner", body, time: "Ahora" }] } : thread));
+    setDraft("");
+    toast.success("Respuesta enviada al comprador");
+  };
+  return <div className="admin-chat-shell">
+    <aside className="admin-chat-list"><div className="admin-chat-list-head"><div><h2>Mensajes</h2><p>{threads.length} conversaciones</p></div><MessageCircle size={20} /></div>{threads.map(thread => <button className={`admin-chat-preview ${selected?.id === thread.id ? "active" : ""}`} key={thread.id} onClick={() => setSelectedId(thread.id)}><span className="chat-avatar">{thread.avatar}</span><span><b>{thread.title}</b><small>{thread.messages.at(-1)?.body}</small></span><em>{thread.messages.at(-1)?.time}</em></button>)}</aside>
+    {selected && <section className="admin-chat-pane"><header className="admin-chat-pane-head"><div className="chat-avatar">{selected.avatar}</div><div><b>{selected.title}</b><small><span className="online-dot" /> Conversación sobre {selected.product}</small></div><button className="light-button" onClick={() => toast.info(`Producto asociado: ${selected.product}`)}><PackageCheck size={14} /> Ver producto</button></header><div className="admin-chat-history"><div className="chat-date">CONVERSACIÓN COMPLETA</div><div className="admin-product-context"><Tag size={14} /><span><small>PRODUCTO ASOCIADO</small><b>{selected.product}</b></span></div>{selected.messages.map(item => <div className={`admin-chat-message ${item.from === "owner" ? "sent" : "received"}`} key={item.id}><span>{item.body}</span><small>{item.time}</small></div>)}</div><form className="admin-chat-compose" onSubmit={event => { event.preventDefault(); reply(); }}><input value={draft} onChange={event => setDraft(event.target.value)} placeholder="Escribe una respuesta al cliente..." aria-label="Respuesta al cliente" /><button className="ink-button" type="submit" disabled={!draft.trim()}><Send size={15} /> Enviar</button></form></section>}
+  </div>;
 }
 
 function SalesAdmin({ products }: { products: Product[] }) { return <div className="admin-panel big-panel"><div className="panel-title"><div><h2>Ventas y reservas</h2><p>Un historial simple de tus operaciones.</p></div></div><div className="sale-admin-row"><span className="sale-check"><Check size={15} /></span><div><b>{products.find(p => p.status === "Vendido")?.name}</b><small>Venta completada · confirmada ayer</small></div><strong>Venta cerrada</strong></div><div className="sale-admin-row"><span className="sale-clock"><Clock3 size={15} /></span><div><b>{products.find(p => p.status === "Reservado")?.name}</b><small>Reserva activa · coordinar entrega</small></div><strong>Reservado</strong></div></div> }
