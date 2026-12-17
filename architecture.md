@@ -25,6 +25,25 @@ En backend se prevén `store_profile` singleton, `products`, `product_images`, `
 ## Diseño glassmórfico editorial
 El movimiento visual es glassmorfismo cálido: superficies translúcidas marfil, blur, reflejos azul tinta y coral, bordes suaves y sombras profundas. Las promociones tienen un carrusel/franja con brillo, contador y movimiento lento de fondo; la animación no debe ocultar precio ni fecha. Todas las acciones muestran feedback, estado vacío y vuelta clara.
 
+## Principios UX aplicados
+La experiencia incorpora los principios solicitados como decisiones concretas de producto, no como decoración aislada:
+
+1. **Ley de Tesler:** la complejidad queda dentro de la aplicación; el comprador tiene una ruta corta de producto → preguntar → enviar.
+2. **Carga cognitiva:** la pantalla prioriza una acción principal, precio, estado y disponibilidad; la información secundaria aparece al abrir el detalle.
+3. **Ley de proximidad:** precio, descuento, contador y estado viven juntos en cada tarjeta; las acciones de guardar y preguntar están agrupadas.
+4. **Regla del pico y el final:** el detalle, la confirmación de mensaje y el cierre de una promoción tienen animación y feedback claro.
+5. **Principio de Pareto:** la portada prioriza pieza destacada, promociones activas y productos disponibles, que concentran la intención de compra.
+6. **Ley de similitud:** colores, formas e iconos consistentes distinguen disponible, reservado, vendido, oferta y acción primaria.
+7. **Divulgación progresiva:** catálogo compacto → detalle con galería → conversación con producto asociado; el administrador ve opciones avanzadas solo en su panel.
+8. **Efecto de estética y usabilidad:** el glassmorfismo azul, el contraste reforzado y el movimiento suave buscan que la belleza ayude a entender, no que compita con el producto.
+9. **Efecto de posición serial:** la pieza destacada y la primera promoción reciben la mayor jerarquía; los elementos finales conservan acceso a tienda, mensajes y administración.
+10. **Reconocer en vez de recordar:** etiquetas, miniaturas, estados, precios COP, iconos y botones explícitos evitan que el cliente tenga que memorizar información.
+11. **Ley de Parkinson:** formularios de promoción compactos con valores iniciales razonables y fecha de inicio inmediata reducen el tiempo para publicar.
+12. **Ley de región común:** tarjetas, conversaciones, formularios y bloques administrativos se agrupan dentro de superficies de vidrio claramente delimitadas.
+13. **Efecto por defecto:** se abre Inicio, se selecciona “Todas”, se muestra la portada y la fecha de inicio queda preparada; el usuario solo cambia lo necesario.
+14. **Paradoja del usuario activo:** el acceso rápido “¿Tienes una pregunta?” y las preguntas sugeridas mantienen visible la siguiente acción para usuarios que exploran activamente.
+15. **Conexión uniforme:** navegación, volver, guardar, preguntar y administrar conservan la misma posición, iconografía, estados hover y lenguaje visual en toda la app.
+
 ## Marca y voz
 El lema de Vitrinaw es: **“Baratos, buenos y confiables.”** La voz es directa, honesta y cercana. El mensaje debe transmitir que el ahorro no significa mala calidad y que el cliente puede hablar directamente con el propietario.
 
