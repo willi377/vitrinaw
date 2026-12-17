@@ -2,6 +2,8 @@ import { supabase } from "@/lib/supabase";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 
+const publicAppUrl = import.meta.env.VITE_APP_PUBLIC_URL || "https://3000-ilig1jnmev3tix9azm4f3-efa957a0.us5.manus.computer";
+
 export type AppUser = {
   id: string;
   email: string;
@@ -82,7 +84,7 @@ export function useAuth(options?: UseAuthOptions) {
       password,
       options: {
         data: { display_name: displayName.trim() || "Willi" },
-        emailRedirectTo: `${window.location.origin}/admin`,
+        emailRedirectTo: `${publicAppUrl}/admin`,
       },
     });
     if (result.error) throw result.error;
@@ -93,7 +95,7 @@ export function useAuth(options?: UseAuthOptions) {
   const resetPassword = useCallback(async (email: string) => {
     setError(null);
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/admin`,
+      redirectTo: `${publicAppUrl}/admin`,
     });
     if (resetError) throw resetError;
   }, []);
