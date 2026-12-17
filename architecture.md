@@ -1,22 +1,20 @@
-# Arquitectura y dirección visual
+# Arquitectura de Vitrinaw
 
 ## Producto
-Marce Marketplace es una tienda social de productos nuevos y usados, con una vista pública orientada al descubrimiento y un panel de vendedor centrado en control total del inventario y la conversación.
+Vitrinaw es una vitrina de venta directa con un único propietario. La experiencia pública se centra en el catálogo y la confianza en la tienda oficial; la experiencia privada se centra en que Willi pueda operar productos, promociones, conversaciones y ventas sin pasos ambiguos.
 
-## Dirección visual: Neón de Mercado
-La estética combina escaparate digital, dark mode editorial y acentos eléctricos. La paleta violeta/cian comunica energía y descubrimiento, mientras el fondo casi negro mantiene el foco en las fotografías.
+## Flujos
+La navegación pública tiene Inicio, Promociones, Categorías, Tienda oficial, Guardados, Mensajes y Mi cuenta. La administración se separa en un acceso “Administrar tienda” y tiene Resumen, Productos, Promociones, Mensajes, Ventas y Ajustes. El perfil de vendedor es singleton: `store_profile` representa a Vitrinaw y nunca se renderiza una lista de vendedores.
 
-- **Movimiento:** marketplace neón / brutalismo suave de interfaz.
-- **Principios:** fotos protagonistas, contraste alto, información escaneable, microinteracciones con propósito.
-- **Layout:** encabezado compacto, hero asimétrico, carruseles horizontales y tarjetas en mosaico responsivo; el dashboard cambia a navegación lateral.
-- **Firma visual:** bordes con glow violeta, badges de estado en cápsula y paneles con gradientes radiales.
-- **Interacción:** cada acción tiene feedback inmediato: guardar rebota, filtros transforman el grid, estados se reflejan en el inventario y los mensajes muestran presencia.
-- **Animación:** entradas staggered, hover con elevación y zoom mínimo de imagen, barra de progreso para rebajas, transiciones de 180–300 ms; evitar animación decorativa que compita con el precio.
-- **Tipografía:** Plus Jakarta Sans; títulos compactos en 800, textos funcionales en 500–600.
-- **Esencia:** el escaparate de confianza para encontrar piezas con historia y cerrar la compra conversando directamente con su vendedor. Personalidad: vibrante, cercana, ágil.
-- **Voz:** directa y optimista. Ejemplos: “Encuentra algo que te represente.” / “¿Te interesa? Hablemos.”
-- **Marca:** wordmark “marce” en minúsculas con una estrella de cuatro puntas sustituyendo el punto de la “i” imaginaria; el símbolo vive como spark en botones y favicons.
-- **Color propio:** #8B5CF6, violeta Marce; se usa en CTAs, estados activos y halos de interacción.
+## Modelo de dominio
+En el backend se prevén `store_profile` singleton, `products`, `product_images`, `categories`, `favorites`, `conversations`, `messages`, `notifications`, `reservations`, `sales`, `promotions` y `audit_log`. Una promoción contiene `productId`, `promoPrice`, `startsAt`, `endsAt`, `timezone`, `enabled` y `createdBy`. La promoción activa se calcula con `enabled && now >= startsAt && now < endsAt`; el cliente no decide si un precio está vigente.
 
-## Arquitectura técnica
-Frontend React + Vite + Tailwind, iconografía Lucide y estado de demo local para permitir interacción inmediata. El proyecto mantiene Express/tRPC/Drizzle habilitados para conectar autenticación, catálogo, favoritos, chats y roles de vendedor en la siguiente iteración. `public/manus-routes.json` declara las rutas navegables.
+Los estados de producto se controlan como transición: disponible → reservado → vendido, con retorno explícito de reservado → disponible y corrección administrativa auditada. Para una primera versión navegable se usa un estado local con la misma máquina conceptual, dejando la API tRPC/Drizzle preparada para persistencia.
+
+## Diseño
+El movimiento visual es “editorial commerce”: fondo grafito, superficies marfil y acentos coral/azul tinta. Las fotos, precios y fechas tienen prioridad sobre adornos. Las tarjetas son compactas pero no densas; los filtros son visibles; las promociones muestran tiempo restante y no solo porcentajes.
+
+La interacción es explícita: cada CTA cambia de vista, abre una ficha o confirma una acción. Las animaciones se reservan para aparición de contenido, cambios de estado, contador y guardado. No se usan perfiles de vendedores secundarios ni métricas demo desconectadas de los productos.
+
+## Implementación
+React/Vite + Tailwind en frontend, Express/tRPC/Drizzle para backend, Manus OAuth para cuentas y almacenamiento gestionado para imágenes. Las rutas públicas y privadas quedan declaradas en `client/public/manus-routes.json`. Las acciones locales del prototipo imitan el contrato real de mutaciones para que el paso a persistencia no cambie el flujo de usuario.
