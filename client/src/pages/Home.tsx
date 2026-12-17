@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Bell, Bookmark, Box, CalendarClock, Check, ChevronDown, Clock3, Heart, LayoutDashboard, Menu, MessageCircle, MoreHorizontal, PackageCheck, Pencil, Plus, Search, Send, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Tag, Trash2, UserRound, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { supabase } from "@/lib/supabase";
 
 type ProductStatus = "Disponible" | "Reservado" | "Vendido";
 type Product = { id: number; name: string; category: string; condition: string; price: number; image: string; images?: string[]; status: ProductStatus; description: string; };
@@ -45,6 +46,8 @@ export default function Home() {
   const [messages, setMessages] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [messageProduct, setMessageProduct] = useState<Product | null>(null);
+  const [customerName, setCustomerName] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
   const categories = ["Todas", "Tecnología", "Hogar", "Moda", "Coleccionables"];
@@ -59,8 +62,25 @@ export default function Home() {
   const setProductGallery = (id: number, images: string[]) => { setProducts(ps => ps.map(p => p.id === id ? { ...p, images, image: images[0] || p.image } : p)); };
   const setProductStatus = (id: number, status: ProductStatus) => { setProducts(ps => ps.map(p => p.id === id ? { ...p, status } : p)); toast.success(`Producto marcado como ${status.toLowerCase()}`); };
   const editProduct = (id: number, patch: Partial<Product>) => { setProducts(ps => ps.map(p => p.id === id ? { ...p, ...patch, image: patch.images?.[0] || p.image } : p)); };
-  const send = () => { if (!message.trim()) return; setMessages(ms => [...ms, message.trim()]); setMessage(""); toast.success("Mensaje enviado"); };
-  const askAbout = (product: Product) => { const active = effectivePromo(product.id); setSelected(null); setMessageProduct(active ? { ...product, price: active.promoPrice } : product); setMessage(`Hola, me interesa "${product.name}" por ${money(active?.promoPrice || product.price)}. ¿Sigue disponible?`); go("messages"); };
+  const send = async () => {
+    const body = message.trim();
+    const name = customerName.trim();
+    if (!body) return;
+    if (!name) { toast.info("Escribe tu nombre para que podamos responderte."); return; }
+    try {
+      let activeConversation = conversationId;
+      if (!activeConversation) {
+        const { data, error } = await supabase.from("conversations").insert({ buyer_id: auth.user?.id ?? null, buyer_name: name, product_key: messageProduct ? String(messageProduct.id) : null }).select("id").single();
+        if (error) throw error;
+        activeConversation = data.id;
+        setConversationId(activeConversation);
+      }
+      const { error } = await supabase.from("messages").insert({ conversation_id: activeConversation, sender_id: auth.user?.id ?? null, sender_name: name, sender_type: "buyer", body });
+      if (error) throw error;
+      setMessages(ms => [...ms, body]); setMessage(""); toast.success("Mensaje enviado al propietario");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo enviar el mensaje. Inténtalo de nuevo."); }
+  };
+  const askAbout = (product: Product) => { const active = effectivePromo(product.id); setSelected(null); setConversationId(null); setMessageProduct(active ? { ...product, price: active.promoPrice } : product); setMessage(`Hola, me interesa "${product.name}" por ${money(active?.promoPrice || product.price)}. ¿Sigue disponible?`); go("messages"); };
   const openAdmin = (tab = "Resumen") => { if (auth.user?.role !== "owner" && auth.user?.role !== "admin") { setAdminGate(true); return; } setAdmin(true); setAdminTab(tab); setView("home"); setMobileNav(false); window.scrollTo({ top: 0 }); };
 
   if (adminGate && !admin) return <AdminGate auth={auth} onBack={() => { setAdminGate(false); go("home"); }} />;
@@ -74,7 +94,7 @@ export default function Home() {
     {view === "categories" && <Listing title="Explora por categoría" subtitle="Encuentra algo útil, bonito o inesperado." products={publicProducts} promos={promos} saved={saved} onSave={toggleSaved} onOpen={setSelected} categories={categories} category={category} setCategory={setCategory} />}
     {view === "store" && <StoreView onBrowse={() => go("home")} />}
     {view === "saved" && <Listing title="Mis guardados" subtitle={saved.length ? "Tus favoritos, reunidos en un solo lugar." : "Aún no has guardado productos."} products={products.filter(p => saved.includes(p.id))} promos={promos} saved={saved} onSave={toggleSaved} onOpen={setSelected} empty="Toca el marcador en cualquier producto para guardarlo aquí." />}
-    {view === "messages" && <Messages messages={messages} message={message} setMessage={setMessage} send={send} product={messageProduct} onBack={() => go("home")} />}
+    {view === "messages" && <Messages messages={messages} message={message} setMessage={setMessage} send={send} product={messageProduct} customerName={customerName} setCustomerName={setCustomerName} onBack={() => go("home")} />}
     {view === "account" && <Account saved={saved.length} onAdmin={() => openAdmin()} />}
     <footer className="store-footer"><button className="store-logo" onClick={() => go("home")}><span className="logo-gem"><Sparkles size={13} fill="currentColor" /></span><span>vitrina<span className="logo-w">w</span></span></button><span>Baratos, buenos y confiables.</span><button onClick={() => openAdmin()}>Administrar tienda</button></footer>
     <button className="quick-message" onClick={() => go("messages")}><MessageCircle size={18} /> ¿Tienes una pregunta?</button>
@@ -115,7 +135,7 @@ function ProductCard({ product, promos = initialPromos, saved, onSave, onOpen }:
   function ProductDetail({ product, promo, saved, onSave, onClose, onMessage }: { product: Product; promo?: Promotion; saved: boolean; onSave: () => void; onClose: () => void; onMessage: () => void }) { const gallery = product.images?.length ? product.images : [product.image]; const [activeImage, setActiveImage] = useState(0); const price = promo?.promoPrice || product.price; return <div className="detail-overlay" onClick={onClose}><div className="detail-panel" onClick={e => e.stopPropagation()}><button className="detail-close" onClick={onClose}><X size={18} /></button><div className="detail-photo"><img src={gallery[activeImage]} alt={`${product.name} vista ${activeImage + 1}`} /><span className={`light-status ${product.status.toLowerCase()}`}>{product.status}</span><div className="gallery-thumbs">{gallery.slice(0, 4).map((src, i) => <button className={activeImage === i ? "active" : ""} key={src + i} onClick={() => setActiveImage(i)}><img src={src} alt="" /></button>)}</div></div><div className="detail-copy"><span className="overline">{product.category} · {product.condition}</span><h2>{product.name}</h2><p>{product.description}</p>{promo && <div className="promo-callout"><Clock3 size={17} /><div><b>Oferta activa</b><span>Termina en {countdown(promo.endsAt)} · {formatDate(promo.endsAt)}</span></div></div>}<div className="detail-price"><b>{money(price)}</b>{promo && <del>{money(product.price)}</del>}</div><div className="detail-actions">{product.status === "Disponible" ? <button className="ink-button" onClick={onMessage}>Preguntar o reservar <MessageCircle size={16} /></button> : product.status === "Reservado" ? <button className="ink-button" onClick={onMessage}>Ver conversación <MessageCircle size={16} /></button> : <button className="disabled-button" disabled>Producto vendido</button>}<button className={`save-detail ${saved ? "active" : ""}`} onClick={onSave}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "Guardado" : "Guardar"}</button></div><div className="official-store"><span className="store-avatar"><Sparkles size={15} /></span><div><b>Vitrinaw · Tienda oficial</b><small>Vendedor único · respuesta directa del propietario</small></div><ShieldCheck size={17} /></div></div></div></div> }
 function StoreView({ onBrowse }: { onBrowse: () => void }) { return <main className="official-page"><button className="back-link section-back" onClick={onBrowse}><ArrowLeft size={15} /> Volver a la tienda</button><div className="official-cover"><div className="official-avatar"><Sparkles size={27} /></div></div><div className="official-body"><div className="official-heading"><div><span className="overline">TIENDA OFICIAL</span><h1>Vitrinaw</h1><p>Una selección personal de objetos útiles, bonitos y con una segunda vida.</p></div><button className="ink-button" onClick={onBrowse}>Ver productos <ArrowRight size={16} /></button></div><div className="official-facts"><span><ShieldCheck size={16} /> Propietario verificado</span><span><MessageCircle size={16} /> Responde directamente</span><span><PackageCheck size={16} /> Entregas coordinadas</span></div><div className="store-story"><div><span className="overline">SOBRE LA TIENDA</span><h2>Comprar aquí es hablar con una persona.</h2></div><p>Vitrinaw no es un catálogo anónimo. Cada producto lo selecciono, describo y entrego personalmente. Si algo te interesa, escríbeme: te responderé con el estado real y las opciones de entrega.</p></div></div></main> }
 
-function Messages({ messages, message, setMessage, send, product, onBack }: any) { return <main className="messages-page"><button className="back-link" onClick={onBack}><ArrowLeft size={15} /> Volver a la tienda</button><div className="messages-layout"><aside><span className="overline">TU CUENTA</span><h1>Mensajes</h1><p>Conversaciones directas con Vitrinaw.</p><div className="conversation active"><span className="store-avatar"><Sparkles size={14} /></span><div><b>Vitrinaw · Tienda oficial</b><small>{messages.length ? "Tu mensaje más reciente" : "¿En qué podemos ayudarte?"}</small></div><span className="online-dot" /></div></aside><section className="chat-window"><div className="chat-window-head"><span className="store-avatar"><Sparkles size={14} /></span><div><b>Vitrinaw</b><small><span className="online-dot" /> Responde normalmente en minutos</small></div></div><div className="chat-history"><div className="chat-date">HOY</div><div className="bubble received">Hola. Soy Willi, el propietario de Vitrinaw. ¿Qué producto te interesa?</div>{product && <div className="selected-product-context"><img src={product.image} alt="" /><div><small>CONSULTA SOBRE</small><b>{product.name}</b><span>{money(product.price)} · {product.status}</span></div></div>}{messages.map((m: string, i: number) => <div className="bubble sent" key={i}>{m}</div>)}{!messages.length && <div className="suggestions"><button onClick={() => setMessage("¿Sigue disponible?")}>¿Sigue disponible?</button><button onClick={() => setMessage("¿Dónde puedo recogerlo?")}>¿Dónde puedo recogerlo?</button></div>}</div><div className="chat-compose"><input value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => e.key === "Enter" && send()} placeholder="Escribe tu pregunta..." /><button onClick={send}><Send size={16} /></button></div></section></div></main> }
+function Messages({ messages, message, setMessage, send, product, customerName, setCustomerName, onBack }: any) { return <main className="messages-page"><button className="back-link" onClick={onBack}><ArrowLeft size={15} /> Volver a la tienda</button><div className="messages-layout"><aside><span className="overline">TU CUENTA</span><h1>Mensajes</h1><p>Escribe tu nombre una sola vez y el propietario podrá responderte.</p><label className="buyer-name-field">Tu nombre<input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Ej. Willi" /></label><div className="conversation active"><span className="store-avatar"><Sparkles size={14} /></span><div><b>Vitrinaw · Tienda oficial</b><small>{messages.length ? "Tu mensaje más reciente" : "¿En qué podemos ayudarte?"}</small></div><span className="online-dot" /></div></aside><section className="chat-window"><div className="chat-window-head"><span className="store-avatar"><Sparkles size={14} /></span><div><b>Vitrinaw</b><small><span className="online-dot" /> Responde normalmente en minutos</small></div></div><div className="chat-history"><div className="chat-date">HOY</div><div className="bubble received">Hola. Soy Willi, el propietario de Vitrinaw. ¿Qué producto te interesa?</div>{product && <div className="selected-product-context"><img src={product.image} alt="" /><div><small>CONSULTA SOBRE</small><b>{product.name}</b><span>{money(product.price)} · {product.status}</span></div></div>}{messages.map((m: string, i: number) => <div className="bubble sent" key={i}>{m}</div>)}{!messages.length && <div className="suggestions"><button onClick={() => setMessage("¿Sigue disponible?")}>¿Sigue disponible?</button><button onClick={() => setMessage("¿Dónde puedo recogerlo?")}>¿Dónde puedo recogerlo?</button></div>}</div><div className="chat-compose"><input value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => e.key === "Enter" && void send()} placeholder="Escribe tu pregunta..." /><button onClick={() => void send()}><Send size={16} /></button></div></section></div></main> }
 
 function Account({ saved, onAdmin }: { saved: number; onAdmin: () => void }) { return <main className="account-page"><button className="back-link section-back" onClick={() => { window.location.href = "/"; }}><ArrowLeft size={15} /> Volver a la tienda</button><span className="overline">TU EXPERIENCIA EN VITRINAW</span><h1>Mi cuenta</h1><div className="account-card"><span className="customer-avatar large">W</span><div><h2>Invitado</h2><p>Inicia sesión para guardar tus productos y continuar tus conversaciones desde cualquier dispositivo.</p><button className="ink-button" onClick={onAdmin}>Iniciar sesión</button></div></div><div className="account-links"><div><Bookmark size={20} /><b>{saved} productos guardados</b><span>Tu selección personal</span></div><div><MessageCircle size={20} /><b>Mensajes con Vitrinaw</b><span>Consulta antes de comprar</span></div><div onClick={onAdmin}><ShieldCheck size={20} /><b>Administrar tienda</b><span>Acceso exclusivo del propietario</span></div></div></main> }
 
@@ -162,9 +182,9 @@ function ProductEditor({ product, onClose, onSave }: { product: Product; onClose
 
 function PromotionAdmin({ products, promos, onNew }: { products: Product[]; promos: Promotion[]; onNew: () => void }) { return <div className="admin-panel big-panel"><div className="panel-title"><div><h2>Promociones programadas</h2><p>Controla qué precio ve el cliente y cuándo.</p></div><button className="line-button" onClick={onNew}><Plus size={15} /> Crear</button></div>{promos.map(p => { const product = products.find(x => x.id === p.productId); const state = promoState(p); return <div className="promo-admin-row" key={p.id}><span className={`promo-state ${state}`}>{state === "active" ? "Activa" : state === "scheduled" ? "Programada" : state === "ended" ? "Finalizada" : "Pausada"}</span><div><b>{product?.name}</b><small>{money(product?.price || 0)} → {money(p.promoPrice)}</small></div><span><CalendarClock size={14} /> {formatDate(p.startsAt)} — {formatDate(p.endsAt)}</span><strong>{state === "active" ? countdown(p.endsAt) : state === "scheduled" ? `Inicia ${formatDate(p.startsAt)}` : "Sin vigencia"}</strong><button className="icon-action" onClick={() => toast.info("Editor de promoción listo")}><Pencil size={15} /></button></div>})}</div> }
 function MessagesAdmin() {
-  type AdminMessage = { id: number; from: "buyer" | "owner"; body: string; time: string };
-  type Conversation = { id: number; title: string; product: string; avatar: string; messages: AdminMessage[] };
-  const [selectedId, setSelectedId] = useState(1);
+  type AdminMessage = { id: string | number; from: "buyer" | "owner"; body: string; time: string };
+  type Conversation = { id: string | number; title: string; product: string; avatar: string; messages: AdminMessage[] };
+  const [selectedId, setSelectedId] = useState<string | number>(1);
   const [draft, setDraft] = useState("");
   const [threads, setThreads] = useState<Conversation[]>([
     { id: 1, title: "Cliente interesado en Cámara Fujifilm", product: "Cámara Fujifilm X-T30 II", avatar: "C", messages: [
@@ -176,9 +196,29 @@ function MessagesAdmin() {
     ] },
   ]);
   const selected = threads.find(thread => thread.id === selectedId) || threads[0];
-  const reply = () => {
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data: remoteConversations } = await supabase.from("conversations").select("id,buyer_name,product_key,updated_at").order("updated_at", { ascending: false }).limit(50);
+      if (!active || !remoteConversations?.length) return;
+      const remoteThreads: Conversation[] = [];
+      for (const conversation of remoteConversations) {
+        const { data: remoteMessages } = await supabase.from("messages").select("id,sender_type,body,created_at").eq("conversation_id", conversation.id).order("created_at", { ascending: true }).limit(200);
+        remoteThreads.push({ id: conversation.id, title: conversation.buyer_name || "Cliente", product: conversation.product_key ? `Producto #${conversation.product_key}` : "Consulta general", avatar: (conversation.buyer_name || "C").slice(0, 1).toUpperCase(), messages: (remoteMessages || []).map(item => ({ id: item.id, from: item.sender_type === "owner" ? "owner" : "buyer", body: item.body, time: new Date(item.created_at).toLocaleString("es-CO", { hour: "2-digit", minute: "2-digit" }) })) });
+      }
+      setThreads(remoteThreads);
+      setSelectedId(remoteThreads[0].id);
+    })();
+    return () => { active = false; };
+  }, []);
+  const reply = async () => {
     const body = draft.trim();
     if (!body || !selected) return;
+    if (typeof selected.id === "string") {
+      const { data: sessionUser } = await supabase.auth.getUser();
+      const { error } = await supabase.from("messages").insert({ conversation_id: selected.id, sender_id: sessionUser.user?.id ?? null, sender_name: "Willi", sender_type: "owner", body });
+      if (error) { toast.error("No se pudo guardar la respuesta."); return; }
+    }
     setThreads(current => current.map(thread => thread.id === selected.id ? { ...thread, messages: [...thread.messages, { id: Date.now(), from: "owner", body, time: "Ahora" }] } : thread));
     setDraft("");
     toast.success("Respuesta enviada al comprador");
