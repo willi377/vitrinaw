@@ -80,7 +80,10 @@ export function useAuth(options?: UseAuthOptions) {
     const result = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { display_name: displayName.trim() || "Willi" } },
+      options: {
+        data: { display_name: displayName.trim() || "Willi" },
+        emailRedirectTo: `${window.location.origin}/admin`,
+      },
     });
     if (result.error) throw result.error;
     if (result.data.user) await syncSession(result.data.session?.user ?? null);
@@ -90,7 +93,7 @@ export function useAuth(options?: UseAuthOptions) {
   const resetPassword = useCallback(async (email: string) => {
     setError(null);
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/cuenta`,
+      redirectTo: `${window.location.origin}/admin`,
     });
     if (resetError) throw resetError;
   }, []);
