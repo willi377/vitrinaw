@@ -5,7 +5,6 @@ import { httpBatchLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
-import { startLogin } from "./const";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -18,7 +17,8 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
 
   if (!isUnauthorized) return;
 
-  startLogin();
+  // La autenticación de la aplicación vive en Supabase Auth. Las pantallas
+  // protegidas muestran su propio flujo de acceso y no redirigen a Manus.
 };
 
 queryClient.getQueryCache().subscribe(event => {
