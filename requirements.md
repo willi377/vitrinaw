@@ -1,21 +1,15 @@
 # Requisitos de Vitrinaw
 
-## Modelo del negocio
-Vitrinaw es una tienda de un solo vendedor. El único perfil público de vendedor es el perfil oficial de Vitrinaw, administrado por Willi. No existen perfiles de terceros ni tarjetas con vendedores diferentes.
+Vitrinaw es una tienda de un solo vendedor. El único perfil público es la tienda oficial de Willi; no existen perfiles de terceros ni tarjetas de vendedores diferentes.
 
-## Flujo público
-La página de inicio debe permitir descubrir productos, buscar, filtrar por categoría/condición/precio/estado y entrar a un detalle real. El detalle muestra galería, descripción, condición, precio, promoción activa si existe, disponibilidad, políticas y acciones según estado: preguntar o solicitar reserva si está disponible, ver conversación si está reservado y aviso de vendido si ya se vendió.
+La interfaz debe usar glassmorfismo bonito y profesional: superficies translúcidas, blur, reflejos, bordes suaves, sombras elegantes y animaciones útiles. El lema visible de la marca será: **“Baratos, buenos y confiables.”**
 
-El visitante puede ver el catálogo y el perfil oficial de la tienda. Puede guardar productos, pero al intentar sincronizar sus guardados debe registrarse o iniciar sesión. La cuenta de cliente contiene guardados, conversaciones, reservas y preferencias. Mensajes, guardados, estados y notificaciones no deben depender de toasts falsos.
+La página pública debe permitir descubrir productos, buscar, filtrar, ver promociones, entrar al perfil oficial de la tienda, guardar productos, abrir mensajes y consultar la cuenta. En cada página secundaria debe existir un botón de volver que funcione y devuelva al contexto anterior o a la tienda.
 
-## Promociones
-El administrador puede seleccionar cualquier producto y crear una promoción con precio promocional, fecha y hora de inicio, fecha y hora de finalización, zona horaria, activación y nota interna. La promoción solo se muestra al público cuando está activa; antes aparece programada en el panel y después aparece finalizada. El precio efectivo debe calcularse desde sus fechas y el producto debe mostrar contador o fecha de finalización mientras está activo.
+Cada producto debe aceptar una galería de 3 o 4 fotos como mínimo, para mostrar frente, reverso, laterales y detalles. El administrador debe poder subir, ordenar, elegir portada, reemplazar y eliminar fotos. El diseño debe soportar más de 10.000 fotos usando almacenamiento de objetos, miniaturas, carga diferida y paginación; nunca debe cargar toda la biblioteca al abrir la página.
 
-## Administración
-Existe un área privada separada para el único propietario. Debe incluir resumen, productos, promociones, mensajes, ventas y ajustes. El propietario puede crear, editar, pausar, archivar, publicar, cambiar precio, subir fotos, cambiar condición, cambiar disponibilidad, marcar reservado/vendido y revisar conversaciones. Las acciones sensibles deben pedir confirmación y reflejarse en la interfaz.
+El botón “Administrar tienda” debe llevar al acceso seguro del propietario. Si no hay sesión, debe iniciar el flujo Manus OAuth; solo el usuario con rol administrativo puede abrir el panel. El panel debe incluir resumen, productos, galerías, promociones, mensajes, ventas y ajustes.
 
-## Calidad de producto
-Todas las acciones principales deben ser clicables y llevar a un estado o vista visible. No usar métricas inventadas desconectadas del catálogo. Deben existir estados vacío, error, carga y confirmación, además de responsive mobile, teclado, Escape para cerrar modales y rutas declaradas.
+Las promociones deben permitir seleccionar cualquier producto, fijar precio promocional, fecha y hora de inicio, fecha y hora final, activarlas/pausarlas y ver estado activa/programada/finalizada. La sección pública de promociones debe ser llamativa, animada, legible y mostrar contador o fecha de finalización.
 
-## Marca
-La aplicación se llama Vitrinaw. La identidad debe sentirse como una tienda editorial moderna, no como un marketplace multi-vendedor.
+El catálogo debe manejar estados disponible, reservado y vendido; la ficha debe cambiar sus acciones según el estado. Las acciones principales deben tener feedback visible, estados de carga/error/vacío y confirmación para cambios sensibles.
